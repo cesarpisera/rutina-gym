@@ -76,6 +76,16 @@ th{font-size:13px;color:var(--mut);font-weight:500}
 .btn:disabled{opacity:.35}
 .who{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
 .who select{min-height:36px;padding:4px 8px;background:#1f2328;color:#f1f2f4;border-color:#3a3f46;font-size:15px}
+.ml{background:var(--card);border-radius:14px;padding:14px;margin:14px 0}
+.ml.now{outline:3px solid var(--acc)}
+.ml h3{font-size:24px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ml h3 small{font-family:Barlow;font-size:14px;color:var(--mut);font-weight:500}
+.op{display:grid;grid-template-columns:2em minmax(0,1fr);gap:4px 10px;margin-top:12px}
+.op b.l{font-family:"Barlow Condensed";font-size:22px;color:var(--acc);line-height:1.1}
+.op .t{font-weight:600}
+.op .q{grid-column:2;color:var(--mut);font-size:15px}
+.op .k{grid-column:2;font-size:13px;color:var(--mut)}
+.chips.dw{margin:6px 0 2px}
 dialog{border:0;border-radius:14px;padding:20px;max-width:min(420px,92vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
 dialog .row{justify-content:flex-end;margin-top:16px}
@@ -92,6 +102,7 @@ dialog .row{justify-content:flex-end;margin-top:16px}
 <a href="#entrenar" id="n-entrenar">Entrenar</a>
 <a href="#progreso" id="n-progreso">Progreso</a>
 <a href="#rutina" id="n-rutina">Rutina</a>
+<a href="#dieta" id="n-dieta">Dieta</a>
 </nav>
 </div></header>
 <dialog id="dlg"><p id="dlgt" style="margin:0"></p><input id="dlgin" class="dlgin hide" autocomplete="off"><div class="row"><button class="btn" id="dlgno">Cancelar</button><button class="btn p" id="dlgok">Aceptar</button></div></dialog>
@@ -114,6 +125,8 @@ dialog .row{justify-content:flex-end;margin-top:16px}
 <p class="status" id="chartnote"></p>
 <table class="stack"><thead><tr><th>Fecha</th><th>Series (kg × reps)</th></tr></thead><tbody id="hist"></tbody></table>
 </section>
+
+<section id="v-dieta" class="hide"></section>
 
 <section id="v-rutina" class="hide">
 <div class="ej">
@@ -157,8 +170,8 @@ const cur=()=>rutinas.get(actualId)||[...rutinas.values()].sort((a,b)=>(b.desde|
 
 /* ---------- routing ---------- */
 function route(){
-  const h=location.hash.slice(1);ui.view=['entrenar','progreso','rutina'].includes(h)?h:'entrenar';
-  for(const v of ['entrenar','progreso','rutina']){$('v-'+v).classList.toggle('hide',v!==ui.view);const a=$('n-'+v);v===ui.view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  const h=location.hash.slice(1);ui.view=['entrenar','progreso','rutina','dieta'].includes(h)?h:'entrenar';
+  for(const v of ['entrenar','progreso','rutina','dieta']){$('v-'+v).classList.toggle('hide',v!==ui.view);const a=$('n-'+v);v===ui.view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
   render();
 }
 addEventListener('hashchange',route);
@@ -168,6 +181,7 @@ function render(){
   $('sub').textContent=r?`${r.nombre||'Rutina'} · desde ${fmtD(r.desde)}`:(db?'Sin rutina cargada':'Cargando…');
   if(ui.view==='entrenar')renderTrain();
   if(ui.view==='progreso')renderProg();
+  if(ui.view==='dieta')renderDieta();
   if(ui.view==='rutina')renderRut();
 }
 
@@ -442,6 +456,50 @@ function renderBk(){let u='';try{u=localStorage.getItem(LS+'-ultimaCopia')||''}c
   const n=Object.keys(store).filter(k=>k.startsWith('sesiones/')).length;
   $('bkinfo').textContent=`Tus datos se guardan en este celular (${n} ${n===1?'sesión':'sesiones'}). ${u?'Última copia: '+fmtD(u)+'.':'Todavía no hiciste ninguna copia.'} Bajá una copia cada tanto, por si cambiás de teléfono o se borra el navegador.`}
 
+
+/* ---------- dieta (simplificada del plan de Alejandro Doro, 23/11/2026) ---------- */
+const DIETA={
+  obj:{cesar:'~2.050 kcal y ~150 g de proteína por día',cami:'~1.500 kcal y ~115 g de proteína por día'},
+  comidas:[
+    {h:'09:00',hf:10.25,n:'Desayuno',extra:{cesar:'+ creatina 8 g',cami:'+ creatina 5 g'},ops:[
+      {t:'Huevos con palta y galletas de arroz',cesar:'3 claras + 1 yema · ½ palta · 3 galletas de arroz',cami:'3 claras + 1 yema · ½ palta chica · 2 galletas de arroz',k:{cesar:340,cami:285}},
+      {t:'Pan integral con maní, huevo y frutos rojos',cesar:'2 rodajas de pan integral · 1 pasada de maní · 2 huevos · 100 g de frutos rojos',cami:'1 rodaja de pan integral · 1 pasada de maní · 1 huevo · frutos rojos',k:{cesar:375,cami:235}}]},
+    {h:'11:30',hf:12.5,n:'Colación',ops:[
+      {t:'Yogur Ilolay proteico',cesar:'1 yogur de 15 g de proteína · 1 manzana verde',cami:'1 yogur de 15 g de proteína',k:{cesar:220,cami:140}},
+      {t:'Barra Integra',cesar:'1 barra de 15 g de proteína · 1 manzana verde',cami:'1 barra de 15 g de proteína',k:{cesar:260,cami:180}}]},
+    {h:'13:00',hf:15.5,n:'Almuerzo',ops:[
+      {t:'Pollo con arroz yamaní y ensalada',cesar:'250 g de pollo · 180 g de arroz cocido · ensalada',cami:'150 g de pollo · 150 g de arroz cocido · ensalada',k:{cesar:580,cami:435}},
+      {t:'Carne magra con papa y ensalada',cesar:'200 g de lomo, cuadril o ternera · 250 g de papa cocida · ensalada',cami:'150 g de lomo, cuadril o ternera · 150 g de papa cocida · ensalada',k:{cesar:610,cami:450}}]},
+    {h:'16:00',hf:17.75,n:'Merienda',ops:[
+      {t:'Yogur proteico con granola',cesar:'1 yogur de 15 g de proteína · 40 g de granola',cami:'1 yogur de 15 g de proteína · 20 g de granola',k:{cesar:320,cami:230}},
+      {t:'Frutos secos',cesar:'40 g (un puño cerrado)',cami:'25 g',k:{cesar:250,cami:155}}]},
+    {h:'18:00',hf:19.5,n:'Pre gym',ops:[
+      {t:'Banana',cesar:'1 banana',cami:'1 banana',k:{cesar:105,cami:105}}]},
+    {h:'21:00',hf:24,n:'Cena',sab:'Sábado: cena libre moderada.',ops:[
+      {t:'Merluza al horno con papa y ensalada',cesar:'300 g de merluza · 200 g de papa cocida · ensalada',cami:'250 g de merluza · 100 g de papa cocida · ensalada',k:{cesar:490,cami:365}},
+      {t:'Pollo o carne magra con ensalada y palta',cesar:'250 g de pollo o 200 g de carne · ensalada · ½ palta',cami:'150 g de pollo o carne · ensalada · ¼ palta',k:{cesar:510,cami:340}}]}
+  ]
+};
+let dietaQuien=null;
+function renderDieta(){
+  const pid=['cesar','cami'].includes(perfilId)?perfilId:null;
+  const q=dietaQuien||pid||'cesar';
+  const d=new Date(),hr=d.getHours()+d.getMinutes()/60,sab=d.getDay()===6;
+  const nowI=DIETA.comidas.findIndex(c=>hr<c.hf);
+  $('v-dieta').innerHTML=
+    `<div class="chips dw">${['cesar','cami'].map(x=>`<button class="chip" data-q="${x}" aria-pressed="${x===q}">${x==='cesar'?'Cesar':'Cami'}</button>`).join('')}</div>`+
+    `<p style="margin:10px 0 0"><b>Elegí una opción por comida.</b> Objetivo: ${DIETA.obj[q]}.</p>`+
+    `<p class="status">Carnes y pescado pesados en crudo; arroz y papa en cocido. Cada ensalada lleva 1 cucharadita de aceite. Infusión libre.</p>`+
+    DIETA.comidas.map((c,i)=>`<div class="ml${i===nowI?' now':''}"><h3>${c.n}<small>${c.h}${i===nowI?' · ahora':''}</small></h3>`+
+      (c.extra?`<div class="status" style="margin-top:4px">${c.extra[q]}</div>`:'')+
+      (c.sab&&sab?`<div class="warn">${c.sab}</div>`:'')+
+      c.ops.map((o,j)=>`<div class="op"><b class="l">${c.ops.length>1?'AB'[j]:'•'}</b><span class="t">${o.t}</span><span class="q">${o[q]}</span><span class="k">~${o.k[q]} kcal</span></div>`).join('')+
+      (c.sab&&!sab?`<div class="status" style="margin-top:8px">${c.sab}</div>`:'')+
+    `</div>`).join('')+
+    `<p class="status">Versión simplificada del plan de Alejandro Doro. Las calorías son estimadas.</p>`;
+  $('v-dieta').onclick=e=>{const b=e.target.closest('[data-q]');if(b){dietaQuien=b.dataset.q;renderDieta()}};
+}
+
 /* ---------- ui state ---------- */
 const snap=()=>{try{localStorage.setItem(LS+'-ui',JSON.stringify({dia:ui.dia,ejsel:ui.ejsel}))}catch(e){}};
 
@@ -450,7 +508,7 @@ function start(){
   renderPerfil();
   if(!perfil){
     $('ttl').textContent='¿Quién va a usar la app?';$('sub').textContent='Cada persona tiene su rutina y sus pesos por separado.';$('perfil').classList.add('hide');document.querySelector('nav').classList.add('hide');document.querySelector('header').style.paddingBottom='16px';
-    for(const v of ['entrenar','progreso','rutina'])$('v-'+v).classList.add('hide');
+    for(const v of ['entrenar','progreso','rutina','dieta'])$('v-'+v).classList.add('hide');
     $('pick').classList.remove('hide');
     $('pick').innerHTML=perfiles.map(p=>`<button class="btn p" style="width:100%;margin:8px 0;min-height:56px;font-size:20px" data-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join('')+'<button class="btn" style="width:100%;margin:8px 0" data-p="+">Otra persona</button><p class="status">Después podés cambiar de persona desde arriba.</p>';
     $('pick').onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;const id=b.dataset.p==='+'?await nuevoPerfil():b.dataset.p;if(id)usarPerfil(id)};
